@@ -3,6 +3,8 @@
 
 #include <cstdlib>
 #include <iostream>
+#include <string>
+#include <vector>
 
 /*
  * You may need to define some global variables for the information of the game map here.
@@ -15,6 +17,22 @@ int columns;      // The count of columns of the game map. You MUST NOT modify i
 int total_mines;  // The count of mines of the game map. You MUST NOT modify its name. You should initialize this
                   // variable in function InitMap. It will be used in the advanced task.
 int game_state;  // The state of the game, 0 for continuing, 1 for winning, -1 for losing. You MUST NOT modify its name.
+
+namespace minesweeper_server {
+std::vector<std::string> board, visible;
+int visited, marked;
+bool Inside(int r, int c) {
+  return r >= 0 && r < rows && c >= 0 && c < columns;
+}
+int Count(int r, int c, char value, const std::vector<std::string>& map) {
+  int count = 0;
+  for (int dr = -1; dr <= 1; ++dr)
+    for (int dc = -1; dc <= 1; ++dc)
+      if ((dr || dc) && Inside(r + dr, c + dc))
+        count += map[r + dr][c + dc] == value;
+  return count;
+}
+}
 
 /**
  * @brief The definition of function InitMap()
@@ -29,8 +47,15 @@ int game_state;  // The state of the game, 0 for continuing, 1 for winning, -1 f
  * would be initialized, with all the blocks unvisited.
  */
 void InitMap() {
+  using namespace minesweeper_server;
   std::cin >> rows >> columns;
-  // TODO (student): Implement me!
+  board.resize(rows);
+  visible.assign(rows, std::string(columns, '?'));
+  total_mines = visited = marked = game_state = 0;
+  for (auto& line : board) {
+    std::cin >> line;
+    for (char c : line) total_mines += c == 'X';
+  }
 }
 
 /**
@@ -64,7 +89,21 @@ void InitMap() {
  * @note For invalid operation, you should not do anything.
  */
 void VisitBlock(int r, int c) {
-  // TODO (student): Implement me!
+  using namespace minesweeper_server;
+  if (game_state || !Inside(r, c) || visible[r][c] != '?') return;
+  if (board[r][c] == 'X') {
+    visible[r][c] = 'X';
+    game_state = -1;
+    return;
+  }
+  int count = Count(r, c, 'X', board);
+  visible[r][c] = char('0' + count);
+  ++visited;
+  if (!count)
+    for (int dr = -1; dr <= 1; ++dr)
+      for (int dc = -1; dc <= 1; ++dc)
+        if (dr || dc) VisitBlock(r + dr, c + dc);
+  if (visited + total_mines == rows * columns) game_state = 1;
 }
 
 /**
@@ -101,7 +140,15 @@ void VisitBlock(int r, int c) {
  * @note For invalid operation, you should not do anything.
  */
 void MarkMine(int r, int c) {
-  // TODO (student): Implement me!
+  using namespace minesweeper_server;
+  if (game_state || !Inside(r, c) || visible[r][c] != '?') return;
+  if (board[r][c] == 'X') {
+    visible[r][c] = '@';
+    ++marked;
+  } else {
+    visible[r][c] = 'X';
+    game_state = -1;
+  }
 }
 
 /**
@@ -121,7 +168,12 @@ void MarkMine(int r, int c) {
  * And the game ends (and player wins).
  */
 void AutoExplore(int r, int c) {
-  // TODO (student): Implement me!
+  using namespace minesweeper_server;
+  if (game_state || !Inside(r, c) || visible[r][c] < '0' || visible[r][c] > '8') return;
+  if (Count(r, c, '@', visible) != visible[r][c] - '0') return;
+  for (int dr = -1; dr <= 1; ++dr)
+    for (int dc = -1; dc <= 1; ++dc)
+      if (dr || dc) VisitBlock(r + dr, c + dc);
 }
 
 /**
@@ -134,7 +186,9 @@ void AutoExplore(int r, int c) {
  * @note If the player wins, we consider that ALL mines are correctly marked.
  */
 void ExitGame() {
-  // TODO (student): Implement me!
+  std::cout << (game_state == 1 ? "YOU WIN!\n" : "GAME OVER!\n");
+  std::cout << minesweeper_server::visited << ' '
+            << (game_state == 1 ? total_mines : minesweeper_server::marked) << '\n';
   exit(0);  // Exit the game immediately
 }
 
@@ -163,7 +217,12 @@ void ExitGame() {
  * @note Use std::cout to print the game map, especially when you want to try the advanced task!!!
  */
 void PrintMap() {
-  // TODO (student): Implement me!
+  using namespace minesweeper_server;
+  for (int r = 0; r < rows; ++r) {
+    for (int c = 0; c < columns; ++c)
+      std::cout << (game_state == 1 && board[r][c] == 'X' ? '@' : visible[r][c]);
+    std::cout << '\n';
+  }
 }
 
 #endif
