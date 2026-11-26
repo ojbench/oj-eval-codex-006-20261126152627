@@ -98,6 +98,14 @@ class ACMOJClient:
     def get_submission_detail(self, submission_id: int) -> Optional[Dict]:
         return self._make_request("GET", f"/submission/{submission_id}")
 
+    def submit_source(self, problem_id: int, source_file: str, language: str) -> Optional[Dict]:
+        with open(source_file, encoding="utf-8") as source:
+            data = {"language": language, "code": source.read()}
+        result = self._make_request("POST", f"/problem/{problem_id}/submit", data=data)
+        if result and 'id' in result:
+            self._save_submission_id(result['id'])
+        return result
+
     def abort_submission(self, submission_id: int) -> Optional[Dict]:
         return self._make_request("POST", f"/submission/{submission_id}/abort")
 
@@ -112,7 +120,10 @@ def main():
     # Git submission sub-command
     submit_parser = subparsers.add_parser("submit", help="Submit Git repository")
     submit_parser.add_argument("--problem-id", type=int, required=True, help="Problem ID")
-    submit_parser.add_argument("--git-url", type=str, required=True, help="Git repository URL")
+    source = submit_parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--git-url", type=str, help="Git repository URL")
+    source.add_argument("--source-file", type=str, help="Submit the contents of a source/header file")
+    submit_parser.add_argument("--language", default="cpp", help="Language for source submissions")
 
     # Sub-command for checking submission status
     status_parser = subparsers.add_parser("status", help="Check submission status")
@@ -131,7 +142,10 @@ def main():
     client = ACMOJClient(args.token)
 
     if args.command == "submit":
-        result = client.submit_git(args.problem_id, args.git_url)
+        if args.source_file:
+            result = client.submit_source(args.problem_id, args.source_file, args.language)
+        else:
+            result = client.submit_git(args.problem_id, args.git_url)
     elif args.command == "status":
         result = client.get_submission_detail(args.submission_id)
     elif args.command == "abort":
